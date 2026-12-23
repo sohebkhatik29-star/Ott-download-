@@ -1,31 +1,22 @@
 # OTT Info Bot (Telegram)
 
-Telegram bot that returns **only**:
-- Movie / show **title**
-- **Story** (synopsis)
-- **Official trailer** (YouTube via TMDB)
+Returns **only**:
+- Title, year, rating, genres
+- Story (synopsis)
+- **Official trailer** (downloads YouTube trailer via TMDB key and sends as video)
 
-**Does not download full movies or OTT streams.**
+Does **not** download full movies or OTT streams.
 
-## Setup
+## Requirements
 
-1. Clone repo and install:
+- Python 3.10+
+- `ffmpeg` in PATH (needed by yt-dlp to merge trailer audio/video)
+- Env vars in `.env` (see `.env.example`)
+
 ```bash
 pip install -r requirements.txt
-```
-
-2. Copy env:
-```bash
 cp .env.example .env
-```
-
-3. Fill `.env`:
-- `BOT_TOKEN` — from [@BotFather](https://t.me/BotFather)
-- `TMDB_API_KEY` — from [TMDB API](https://www.themoviedb.org/settings/api)
-- `API_ID` / `API_HASH` — from [my.telegram.org](https://my.telegram.org) (recommended)
-
-4. Run:
-```bash
+# fill BOT_TOKEN, TMDB_API_KEY, API_ID, API_HASH
 python bot.py
 ```
 
@@ -35,11 +26,6 @@ python bot.py
 |---------|-------------|
 | `/start` | Welcome |
 | `/help` | Help |
-| `/movie <name>` | Search movie or TV show |
+| `/movie <name>` | Search → details + trailer file |
 
-Example: `/movie pushpa 2`
-
-## Deploy (Render / VPS)
-
-- Start command: `python bot.py`
-- Set the same env vars in the host dashboard.
+Telegram bot video limit ~50MB; trailers are fetched at ≤720p when possible.

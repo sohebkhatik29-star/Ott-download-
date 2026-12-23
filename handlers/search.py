@@ -1,3 +1,6 @@
+import asyncio
+import os
+
 from pyrogram import Client, filters
 from pyrogram.types import (
     Message,
@@ -6,6 +9,7 @@ from pyrogram.types import (
     InlineKeyboardButton,
 )
 from services.tmdb import search_multi, get_details, format_caption
+from services.trailer import download_youtube_trailer, cleanup_path
 
 
 @Client.on_message(filters.command(["movie", "search", "info"]) & filters.private)
@@ -72,29 +76,61 @@ async def details_callback(client: Client, query: CallbackQuery):
         return
 
     caption = format_caption(details)
-    buttons = []
-    if details.get("trailer_url"):
-        buttons.append(
-            [InlineKeyboardButton("🎬 Watch Trailer", url=details["trailer_url"])]
-        )
+    chat_id = query.message.chat.id
 
-    markup = InlineKeyboardMarkup(buttons) if buttons else None
+    # Send poster + story first
+    try:
+        await query.message.delete()
+    except Exception:
+        pass
 
     if details.get("poster"):
         try:
-            await query.message.delete()
             await client.send_photo(
-                chat_id=query.message.chat.id,
+                chat_id=chat_id,
                 photo=details["poster"],
                 caption=caption[:1024],
-                reply_markup=markup,
+            )
+        except Exception:
+            await client.send_message(chat_id, caption)
+    else:
+        await client.send_message(chat_id, caption)
+
+    # Download + send official trailer file
+    if not details.get("trailer_key"):
+        await client.send_message(chat_id, "🎬 Trailer TMDB pe nahi mila.")
+        return
+
+    status = await client.send_message(chat_id, "⬇️ Official trailer download ho raha hai...")
+    path = None
+    try:
+        path = await download_youtube_trailer(
+            details["trailer_key"],
+            title=f"{details.get('title', 'trailer')}_{details.get('year', '')}",
+        )
+        if not path or not os.path.isfile(path):
+            # fallback: link only
+            url = details.get("trailer_url") or f"https://www.youtube.com/watch?v={details['trailer_key']}"
+            await status.edit_text(
+                f"⚠️ File download fail. Watch online:\n{url}"
             )
             return
-        except Exception:
-            pass
 
-    await query.message.edit_text(
-        caption,
-        reply_markup=markup,
-        disable_web_page_preview=False,
-    )
+        size_mb = os.path.getsize(path) / (1024 * 1024)
+        await status.edit_text(f"📤 Sending trailer ({size_mb:.1f} MB)...")
+
+        await client.send_video(
+            chat_id=chat_id,
+            video=path,
+            caption=f"🎬 <b>{details['title']}</b> — Official Trailer",
+            supports_streaming=True,
+        )
+        await status.delete()
+    except Exception as e:
+        url = details.get("trailer_url") or ""
+        await status.edit_text(
+            f"❌ Trailer send fail: <code>{e}</code>\n"
+            + (f"Link: {url}" if url else "")
+        )
+    finally:
+        cleanup_path(path)

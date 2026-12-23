@@ -2,3 +2,4 @@ pyrofork>=2.3.0
 tgcrypto>=1.2.5
 httpx>=0.25.0
 python-dotenv>=1.0.0
+yt-dlp>=2024.1.0
